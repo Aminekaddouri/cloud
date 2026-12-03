@@ -1,0 +1,95 @@
+
+---
+- name: Wait for WordPress configuration
+  ansible.builtin.command:
+    cmd: >
+      docker compose exec -T wordpress
+      test -s /var/www/html/wp-config.php
+    chdir: "{{ application_directory }}"
+  register: wordpress_ready
+  changed_when: false
+  retries: 15
+  delay: 5
+  until: wordpress_ready.rc == 0
+
+- name: Check whether WordPress is installed
+  ansible.builtin.command:
+    cmd: >
+      docker compose run --rm -T wpcli
+      wp core is-installed
+    chdir: "{{ application_directory }}"
+  register: wordpress_installation
+  changed_when: false
+  failed_when: wordpress_installation.rc not in [0, 1]
+
+- name: Initialize WordPress
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - run
+      - --rm
+      - -T
+      - wpcli
+      - wp
+      - core
+      - install
+      - "--url={{ application_url }}"
+      - "--title={{ wordpress_title }}"
+      - "--admin_user={{ wordpress_admin_user }}"
+      - "--admin_email={{ wordpress_admin_email }}"
+      - "--prompt=admin_password"
+      - --skip-email
+    chdir: "{{ application_directory }}"
+    stdin: "{{ vault_wordpress_admin_password }}"
+  when: wordpress_installation.rc == 1
+  no_log: true
+
+- name: Verify WordPress installation
+  ansible.builtin.command:
+    cmd: >
+      docker compose run --rm -T wpcli
+      wp core is-installed
+    chdir: "{{ application_directory }}"
+  changed_when: false
+
+
+- name: Read current WordPress URLs
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - run
+      - --rm
+      - -T
+      - wpcli
+      - wp
+      - option
+      - get
+      - "{{ item }}"
+    chdir: "{{ application_directory }}"
+  loop:
+    - home
+    - siteurl
+  register: wordpress_urls
+  changed_when: false
+
+- name: Update WordPress URLs when necessary
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - run
+      - --rm
+      - -T
+      - wpcli
+      - wp
+      - option
+      - update
+      - "{{ item.item }}"
+      - "{{ application_url }}"
+    chdir: "{{ application_directory }}"
+  loop: "{{ wordpress_urls.results }}"
+  when: item.stdout | trim != application_url
+  loop_control:
+    label: "{{ item.item }}"

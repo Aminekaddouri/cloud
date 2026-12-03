@@ -1,0 +1,6 @@
+---
+nginx_image: nginx:stable-alpine
+wordpress_image: wordpress:php8.3-apache
+mariadb_image: mariadb:11.4
+phpmyadmin_image: phpmyadmin:5.2
+wordpress_cli_image: wordpress:cli-php8.3

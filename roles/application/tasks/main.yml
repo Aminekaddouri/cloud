@@ -1,0 +1,81 @@
+
+---
+- name: Create application directory
+  ansible.builtin.file:
+    path: "{{ application_directory }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0750'
+
+- name: Create NGINX configuration directory
+  ansible.builtin.file:
+    path: "{{ application_directory }}/nginx"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Generate application environment file
+  ansible.builtin.template:
+    src: .env.j2
+    dest: "{{ application_directory }}/.env"
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  diff: false
+
+- name: Generate Docker Compose configuration
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ application_directory }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Generate NGINX configuration
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: "{{ application_directory }}/nginx/default.conf"
+    owner: root
+    group: root
+    mode: '0644'
+  register: nginx_configuration
+
+- name: Validate Docker Compose configuration
+  ansible.builtin.command:
+    cmd: docker compose config --quiet
+    chdir: "{{ application_directory }}"
+  changed_when: false
+  no_log: true
+
+- name: Deploy application containers
+  community.docker.docker_compose_v2:
+    project_src: "{{ application_directory }}"
+    project_name: "{{ application_name }}"
+    state: present
+    pull: missing
+    recreate: auto
+    wait: true
+    wait_timeout: 180
+  register: application_deployment
+  no_log: true
+
+- name: Validate NGINX configuration
+  ansible.builtin.command:
+    cmd: docker compose exec -T nginx nginx -t
+    chdir: "{{ application_directory }}"
+  changed_when: false
+
+- name: Reload NGINX when configuration changes
+  ansible.builtin.command:
+    cmd: docker compose exec -T nginx nginx -s reload
+    chdir: "{{ application_directory }}"
+  when: >
+    nginx_configuration.changed or
+    tls_certificate.changed or
+    application_deployment.changed
+
+- name: Configure WordPress
+  ansible.builtin.import_tasks: wordpress.yml

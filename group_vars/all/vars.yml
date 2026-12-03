@@ -1,0 +1,16 @@
+---
+application_directory: /opt/cloud-1
+application_name: cloud-1
+
+wordpress_db_name: wordpress
+wordpress_db_user: wordpress
+
+application_host: "{{ ansible_host }}"
+application_url: "https://{{ application_host }}"
+
+wordpress_title: "Cloud-1"
+wordpress_admin_user: cloudmanager
+wordpress_admin_email: "kaddouriaminne@gmail.com"
+
+phpmyadmin_allowed_ips:
+  - "105.74.65.52/32"

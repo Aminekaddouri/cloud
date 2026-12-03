@@ -1,0 +1,10 @@
+---
+- name: Deploy Cloud-1 infrastructure
+  hosts: cloud_servers
+  become: true
+  gather_facts: true
+
+  roles:
+    - docker
+    - tls
+    - application

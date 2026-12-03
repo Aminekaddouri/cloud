@@ -1,0 +1,27 @@
+# SSH private keys
+*.pem
+
+# Environment files
+.env
+.env.*
+!.env.j2
+
+# Vault password files
+.vault_pass
+.vault_password
+vault_password.txt
+
+# Temporary files
+*.retry
+*.swp
+*~
+
+# Local inventory
+inventory.ini
+
+# Additional private key formats
+*.key
+
+# Local Vault password files
+.vault-pass
+vault-pass.txt

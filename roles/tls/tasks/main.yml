@@ -1,0 +1,45 @@
+
+---
+- name: Install cryptographic dependencies
+  ansible.builtin.apt:
+    name:
+      - openssl
+      - python3-cryptography
+    state: present
+
+- name: Create TLS directory
+  ansible.builtin.file:
+    path: "{{ application_directory }}/tls"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: Generate TLS private key
+  community.crypto.openssl_privatekey:
+    path: "{{ application_directory }}/tls/server.key"
+    type: RSA
+    size: 2048
+    owner: root
+    group: root
+    mode: '0600'
+
+- name: Generate certificate signing request
+  community.crypto.openssl_csr:
+    path: "{{ application_directory }}/tls/server.csr"
+    privatekey_path: "{{ application_directory }}/tls/server.key"
+    common_name: "{{ application_host }}"
+    subject_alt_name:
+      - "IP:{{ application_host }}"
+
+- name: Generate self-signed TLS certificate
+  community.crypto.x509_certificate:
+    path: "{{ application_directory }}/tls/server.crt"
+    privatekey_path: "{{ application_directory }}/tls/server.key"
+    csr_path: "{{ application_directory }}/tls/server.csr"
+    provider: selfsigned
+    selfsigned_not_after: "+365d"
+    owner: root
+    group: root
+    mode: '0644'
+  register: tls_certificate
